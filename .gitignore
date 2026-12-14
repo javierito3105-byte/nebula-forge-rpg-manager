@@ -1,5 +1,17 @@
-cd C:\xampp\htdocs\nebula-forge-rpg-manager
-notepad .gitignore
-git add .gitignore
-git commit -m "chore: añado .gitignore"
-git push
+# Datos de conexión a la BBDD (nunca subir)
+config.php
+
+# Imágenes subidas por los usuarios
+uploads/*
+!uploads/.gitkeep
+
+# Dependencias y temporales
+vendor/
+*.log
+*.tmp
+
+# Editor y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
