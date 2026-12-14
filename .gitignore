@@ -1,0 +1,5 @@
+cd C:\xampp\htdocs\nebula-forge-rpg-manager
+notepad .gitignore
+git add .gitignore
+git commit -m "chore: añado .gitignore"
+git push
