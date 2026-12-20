@@ -41,7 +41,7 @@ function header(){
   <a href="#/campanas" class="${h.includes("campanas")||h.includes("partida")||h.includes("jugar")?"on":""}">Campañas</a>
   <a href="#/personajes" class="${h.includes("personajes")?"on":""}">Personajes</a>
   <a href="#/" id="out">Salir</a></nav>`:`<nav><a href="#/login">Entrar</a></nav>`);
-  const o=$("#out"); if(o)o.onclick=()=>{db.user=null;save()};
+  const o=$("#out"); if(o)o.onclick=()=>{db.user=null;db.me=null;save();fetch("api/logout.php",{method:"POST",credentials:"same-origin"})};
 }
 
 // ---------- vistas ----------
@@ -53,13 +53,17 @@ V.landing=()=>`<section class="hero"><h1>Tu campaña, a años luz de casa.</h1>
 V.login=()=>`<h1>Iniciar sesión</h1><p>Demo: jugador@nebula.com / Nebula123</p>
 <form id="f" novalidate>${fld("email","Email","email","","req email")}${fld("pass","Contraseña","password","","req")}
 <span class="err" id="fe" role="alert"></span><div class="row"><button class="btn">Entrar</button></div></form>`;
-V.login.init=()=>{$("#f").onsubmit=e=>{e.preventDefault();if(!validate(e.target))return;
-  const d={email:$("#email").value.trim(),pass:$("#pass").value};
-  const u=db.users.find(x=>x.email===d.email&&x.pass===d.pass);
-  if(!u){$("#fe").textContent="Email o contraseña incorrectos.";return}
-  sendJSON({accion:"login",email:d.email}); db.user=u.email;save();go("#/dashboard")}};
+V.login.init=()=>{$("#f").onsubmit=async e=>{e.preventDefault();if(!validate(e.target))return;
+  const fe=$("#fe");fe.textContent="";
+  try{
+    const r=await fetch("api/login.php",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",
+      body:JSON.stringify({email:$("#email").value.trim(),password:$("#pass").value})});
+    const d=await r.json();
+    if(!r.ok||!d.ok){fe.textContent=d.mensaje||"No se pudo iniciar sesión.";return}
+    db.me=d.usuario;db.user=d.usuario.email;save();go("#/dashboard");
+  }catch(err){fe.textContent="No se puede conectar con el servidor. Abre la app desde http://localhost/rpg-manager/ con Apache y MySQL encendidos."}}};
 
-V.dashboard=()=>{const u=db.users.find(x=>x.email===db.user);return `<h1>Bienvenido, ${esc(u.nombre)}</h1><div class="grid">
+V.dashboard=()=>{const u=db.me||{nombre:"",rol:""};return `<h1>Bienvenido, ${esc(u.nombre)}</h1><p>Rol: ${esc(u.rol)}</p><div class="grid">
 <a class="card" href="#/campanas"><h3>Campañas</h3><p>${db.camps.filter(c=>c.estado==="activa").length} activas · ${db.camps.filter(c=>c.estado==="pendiente").length} invitaciones</p></a>
 <a class="card" href="#/personajes"><h3>Personajes</h3><p>${db.chars.length} en tu hangar</p></a>
 <a class="card" href="#/construccion/Mensajes"><h3>Mensajes</h3><p>Próximamente</p></a>
@@ -146,4 +150,10 @@ function render(){
   const v=V[name]||V.landing;
   header();app.innerHTML=v(arg);v.init&&v.init(arg);window.scrollTo(0,0);
 }
-window.addEventListener("hashchange",render);render();
+async function boot(){ // comprueba con el servidor si hay sesión activa
+  try{const r=await fetch("api/session.php",{credentials:"same-origin"});const d=await r.json();
+    if(r.ok&&d.ok){db.me=d.usuario;db.user=d.usuario.email}else{db.me=null;db.user=null}
+  }catch(e){db.me=null;db.user=null}
+  save();render();
+}
+window.addEventListener("hashchange",render);boot();
